@@ -187,6 +187,22 @@ test("public registration rejects the ADMIN role", async () => {
   assert.equal(response.body.stack, undefined);
 });
 
+test("registration rejects unsupported fields and invalid phone characters", async () => {
+  const unsupported = await request(appServer, "/api/auth/register", {
+    method: "POST",
+    body: validRegistration({ isVerified: true }),
+  });
+  assert.equal(unsupported.status, 400);
+  assert.equal(unsupported.body.message, "Validation failed");
+
+  const invalidPhone = await request(appServer, "/api/auth/register", {
+    method: "POST",
+    body: validRegistration({ phone: "12345abc!" }),
+  });
+  assert.equal(invalidPhone.status, 400);
+  assert.equal(invalidPhone.body.message, "Validation failed");
+});
+
 test("registration returns a safe conflict for duplicate email", async () => {
   await withUserStubs(
     {
@@ -303,6 +319,36 @@ test("GET /api/auth/me returns the authenticated user without password data", as
       assert.equal(response.status, 200);
       assert.equal(response.body.user.id, "507f1f77bcf86cd799439011");
       assert.equal(response.body.user.role, "DONOR");
+      assert.equal(JSON.stringify(response.body).includes("password"), false);
+    }
+  );
+});
+
+test("GET /api/auth/me exposes recipient verification state", async () => {
+  const token = jwt.sign(
+    { sub: "507f1f77bcf86cd799439011" },
+    process.env.JWT_SECRET,
+    { expiresIn: "1m" }
+  );
+
+  await withUserStubs(
+    {
+      findById: async () =>
+        makeUser({
+          role: "RECIPIENT",
+          isVerified: true,
+          verificationStatus: "APPROVED",
+        }),
+    },
+    async () => {
+      const response = await request(appServer, "/api/auth/me", {
+        headers: { cookie: `foodloop_token=${token}` },
+      });
+
+      assert.equal(response.status, 200);
+      assert.equal(response.body.user.role, "RECIPIENT");
+      assert.equal(response.body.user.isVerified, true);
+      assert.equal(response.body.user.verificationStatus, "APPROVED");
       assert.equal(JSON.stringify(response.body).includes("password"), false);
     }
   );

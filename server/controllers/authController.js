@@ -28,6 +28,8 @@ const safeUser = (user) => ({
   email: user.email,
   phone: user.phone,
   role: user.role,
+  isVerified: user.isVerified,
+  verificationStatus: user.verificationStatus,
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
 });
